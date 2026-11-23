@@ -43,6 +43,7 @@ import {
     findOversizedMediaFile,
     getCsrfToken,
     lessonPayloadSignature,
+    maxMediaUploadBytes,
     maxMediaUploadLabel,
     nextSortOrder,
     normalizeAnswerKey,
@@ -330,6 +331,9 @@ export default function CreateTeacherLesson({
     const isSavingVisit = useRef(false);
     const allowNextLeaveVisit = useRef(false);
     const suppressUnsavedPromptUntil = useRef(0);
+    const slideUploadInputs = useRef<Record<string, HTMLInputElement | null>>(
+        {},
+    );
     const lessonBuilderTopRef = useRef<HTMLDivElement>(null);
     const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
     const sectionsEndRef = useRef<HTMLDivElement>(null);
@@ -2596,21 +2600,78 @@ export default function CreateTeacherLesson({
                                                                                         </p>
                                                                                     </div>
                                                                                 </div>
-                                                                                <Button
-                                                                                    type="button"
-                                                                                    variant="outline"
-                                                                                    size="sm"
-                                                                                    onClick={() =>
+                                                                                <input
+                                                                                    ref={(
+                                                                                        input,
+                                                                                    ) => {
+                                                                                        slideUploadInputs.current[
+                                                                                            section.id
+                                                                                        ] =
+                                                                                            input;
+                                                                                    }}
+                                                                                    type="file"
+                                                                                    accept=".pdf,.ppt,.pptx"
+                                                                                    className="sr-only"
+                                                                                    onChange={(
+                                                                                        event,
+                                                                                    ) => {
+                                                                                        const file =
+                                                                                            event
+                                                                                                .currentTarget
+                                                                                                .files?.[0];
+
+                                                                                        if (
+                                                                                            !file
+                                                                                        ) {
+                                                                                            return;
+                                                                                        }
+
+                                                                                        event.currentTarget.value =
+                                                                                            '';
+
+                                                                                        if (
+                                                                                            file.size >
+                                                                                            maxMediaUploadBytes
+                                                                                        ) {
+                                                                                            setFormErrors(
+                                                                                                [
+                                                                                                    `"${file.name}" is too large. Media uploads must be ${maxMediaUploadLabel} or smaller. Choose a smaller file or use a URL instead.`,
+                                                                                                ],
+                                                                                            );
+
+                                                                                            return;
+                                                                                        }
+
                                                                                         addSectionMedia(
                                                                                             section.id,
                                                                                             {
                                                                                                 type: 'slides',
                                                                                                 source: 'upload',
+                                                                                                file,
+                                                                                                preview_url:
+                                                                                                    URL.createObjectURL(
+                                                                                                        file,
+                                                                                                    ),
+                                                                                                upload_name:
+                                                                                                    file.name,
                                                                                                 caption:
                                                                                                     section.title ||
                                                                                                     'Section slides',
                                                                                             },
-                                                                                        )
+                                                                                        );
+                                                                                        setFormErrors(
+                                                                                            [],
+                                                                                        );
+                                                                                    }}
+                                                                                />
+                                                                                <Button
+                                                                                    type="button"
+                                                                                    variant="outline"
+                                                                                    size="sm"
+                                                                                    onClick={() =>
+                                                                                        slideUploadInputs.current[
+                                                                                            section.id
+                                                                                        ]?.click()
                                                                                     }
                                                                                 >
                                                                                     <Upload
