@@ -21,8 +21,7 @@ export function MiniQuizActivity({
         useActivitySubmission(activity, onSubmitted);
     const choices = activity.payload.choices ?? [];
     const correctAnswer =
-        result?.is_correct === false &&
-        typeof result.correct_answer === 'string'
+        typeof result?.correct_answer === 'string'
             ? result.correct_answer
             : null;
 

@@ -57,6 +57,11 @@ class AdminUserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $request->merge([
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
+            'student_code' => trim((string) $request->input('student_code')),
+            'employee_no' => trim((string) $request->input('employee_no')),
+        ]);
         $data = $this->validatedData($request);
 
         DB::transaction(function () use ($data): void {
@@ -83,6 +88,11 @@ class AdminUserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $request->merge([
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
+            'student_code' => trim((string) $request->input('student_code')),
+            'employee_no' => trim((string) $request->input('employee_no')),
+        ]);
         $data = $this->validatedData($request, $user);
 
         DB::transaction(function () use ($data, $user): void {
@@ -120,7 +130,26 @@ class AdminUserController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user)],
             'password' => [$user ? 'nullable' : 'required', 'string', 'min:8'],
             'role' => ['required', Rule::in(['admin', 'teacher', 'student'])],
-            'student_code' => [Rule::requiredIf($role === 'student'), 'nullable', 'string', 'max:255', Rule::unique('students', 'student_code')->ignore($student)],
+            'student_code' => [
+                Rule::requiredIf($role === 'student'),
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('students', 'student_code')->ignore($student),
+                function (string $attribute, mixed $value, \Closure $fail) use ($student): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    $query = Student::query()
+                        ->whereRaw('LOWER(student_code) = LOWER(?)', [(string) $value]);
+                    if ($student) {
+                        $query->whereKeyNot($student->id);
+                    }
+                    if ($query->exists()) {
+                        $fail('This Student Code is already registered.');
+                    }
+                },
+            ],
             'student_first_name' => [Rule::requiredIf($role === 'student'), 'nullable', 'string', 'max:255'],
             'student_last_name' => [Rule::requiredIf($role === 'student'), 'nullable', 'string', 'max:255'],
             'grade_level' => [Rule::requiredIf($role === 'student'), 'nullable', 'string', 'max:255'],

@@ -51,7 +51,6 @@ export function FillBlankActivity({
                 />
             </div>
             {result &&
-                !result.is_correct &&
                 result.correct_answer !== undefined &&
                 result.correct_answer !== null && (
                     <p className="text-sm text-muted-foreground">

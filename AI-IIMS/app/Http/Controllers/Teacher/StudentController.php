@@ -25,6 +25,10 @@ class StudentController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $request->merge([
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
+            'student_code' => trim((string) $request->input('student_code')),
+        ]);
         $data = $this->validatedData($request);
 
         DB::transaction(function () use ($data): void {
@@ -63,6 +67,10 @@ class StudentController extends Controller
 
     public function update(Request $request, Student $student): RedirectResponse
     {
+        $request->merge([
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
+            'student_code' => trim((string) $request->input('student_code')),
+        ]);
         $student->load('user');
         $data = $this->validatedData($request, $student);
 
@@ -107,7 +115,22 @@ class StudentController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($student?->user)],
             'password' => [$student ? 'nullable' : 'required', Rules\Password::defaults()],
-            'student_code' => ['required', 'string', 'max:255', Rule::unique('students', 'student_code')->ignore($student)],
+            'student_code' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('students', 'student_code')->ignore($student),
+                function (string $attribute, mixed $value, \Closure $fail) use ($student): void {
+                    $query = Student::query()
+                        ->whereRaw('LOWER(student_code) = LOWER(?)', [(string) $value]);
+                    if ($student) {
+                        $query->whereKeyNot($student->id);
+                    }
+                    if ($query->exists()) {
+                        $fail('This Student Code is already registered.');
+                    }
+                },
+            ],
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'grade_level' => ['required', 'string', 'max:255'],

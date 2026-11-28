@@ -31,23 +31,21 @@ class StudentLessonActivityController extends Controller
             ->where('student_id', $student->id)
             ->where('lesson_activity_id', $activity->id)
             ->first();
-        $retryMastered = StudentActivityAttempt::query()
-            ->where('student_id', $student->id)
-            ->where('lesson_activity_id', $activity->id)
-            ->where('is_correct', true)
-            ->exists();
-        $alreadyMastered = $existingAnswer
-            && ($existingAnswer->is_correct === true || $existingAnswer->is_correct === null || $retryMastered);
-
-        if ($alreadyMastered) {
+        if ($existingAnswer) {
+            $latestAttempt = StudentActivityAttempt::query()
+                ->where('student_id', $student->id)
+                ->where('lesson_activity_id', $activity->id)
+                ->latest('attempt_number')
+                ->first();
             return response()->json([
                 ...$this->responseFor(
                     $existingAnswer,
-                    $existingAnswer->is_correct,
-                    $existingAnswer->feedback,
-                    max(1, StudentActivityAttempt::query()->where('student_id', $student->id)->where('lesson_activity_id', $activity->id)->max('attempt_number') ?? 1),
+                    $latestAttempt?->is_correct ?? $existingAnswer->is_correct,
+                    $latestAttempt?->feedback ?? $existingAnswer->feedback,
+                    max(1, $latestAttempt?->attempt_number ?? 1),
                     true,
                 ),
+                'correct_answer' => $this->correctAnswerFor($activity),
                 'flow' => $flowService->flowFor($activity->lesson, $student),
             ]);
         }
@@ -58,10 +56,7 @@ class StudentLessonActivityController extends Controller
 
         $answer = $data['answer'] ?? null;
         $result = $this->checkAnswer($activity, $answer);
-
-        $attemptNumber = $existingAnswer
-            ? max(2, (int) StudentActivityAttempt::query()->where('student_id', $student->id)->where('lesson_activity_id', $activity->id)->max('attempt_number') + 1)
-            : 1;
+        $attemptNumber = 1;
 
         DB::transaction(function () use ($student, $activity, $answer, $result, $existingAnswer, $attemptNumber): void {
             $firstAnswer = $existingAnswer ?? StudentActivityAnswer::query()->create([
@@ -97,7 +92,7 @@ class StudentLessonActivityController extends Controller
             ->where('student_id', $student->id)
             ->where('lesson_activity_id', $activity->id)
             ->firstOrFail();
-        $mastered = $result['is_correct'] === true || $result['is_correct'] === null;
+        $mastered = true;
 
         return response()->json([
             ...$this->responseFor(
@@ -108,6 +103,7 @@ class StudentLessonActivityController extends Controller
                 $mastered,
                 $result['score'],
             ),
+            'correct_answer' => $this->correctAnswerFor($activity),
             'flow' => $flow,
         ]);
     }

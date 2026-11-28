@@ -119,7 +119,7 @@ it('returns a safe teacher-ordered guided flow', function () {
             ->missing('lesson.questions.0.answer_id'));
 });
 
-it('requires reading and eventual activity mastery while preserving the first score', function () {
+it('requires reading and allows only one activity answer while preserving it', function () {
     [$user, $student] = createInteractiveFlowStudent();
     $lesson = createInteractiveFlowLesson();
     $section = $lesson->sections()->create([
@@ -154,21 +154,25 @@ it('requires reading and eventual activity mastery while preserving the first sc
 
     $this->postJson(route('student.activities.submit', $activity), ['answer' => false])
         ->assertOk()
-        ->assertJsonPath('mastered', false)
-        ->assertJsonMissingPath('correct_answer');
+        ->assertJsonPath('mastered', true)
+        ->assertJsonPath('is_correct', false)
+        ->assertJsonPath('correct_answer', true)
+        ->assertJsonPath('first_score', 0);
     $this->postJson(route('student.activities.submit', $activity), ['answer' => true])
         ->assertOk()
         ->assertJsonPath('mastered', true)
+        ->assertJsonPath('is_correct', false)
+        ->assertJsonPath('correct_answer', true)
         ->assertJsonPath('first_score', 0);
 
     $firstAnswer = StudentActivityAnswer::query()->firstOrFail();
     expect($firstAnswer->is_correct)->toBeFalse()
         ->and((float) $firstAnswer->score)->toBe(0.0)
-        ->and(StudentActivityAttempt::query()->count())->toBe(2);
+        ->and(StudentActivityAttempt::query()->count())->toBe(1);
 
     $progress = LessonProgress::query()->where('student_id', $student->id)->where('lesson_id', $lesson->id)->firstOrFail();
-    expect($progress->status)->toBe('completed')
-        ->and($progress->progress_percentage)->toBe(100)
+    expect($progress->status)->toBe('in_progress')
+        ->and($progress->progress_percentage)->toBeLessThan(100)
         ->and($progress->time_spent_seconds)->toBe(0)
         ->and($progress->last_video_position_seconds)->toBe(0)
         ->and((float) $progress->score_percentage)->toBe(0.0);

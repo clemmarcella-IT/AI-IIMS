@@ -2,7 +2,13 @@ import { Button } from 'primereact/button';
 import { Card } from 'primereact/card';
 import { Message } from 'primereact/message';
 import { Tag } from 'primereact/tag';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from 'react';
 import type { ReactNode } from 'react';
 
 import type { StudentActivity, SubmitResult } from './types';
@@ -342,10 +348,14 @@ export function ReadActivityButton({
     const [isSpeaking, setIsSpeaking] = useState(false);
     const tokenRef = useRef(`activity-${activity.id}`);
     const text = useMemo(() => getActivitySpeechText(activity), [activity]);
-    const isSupported =
-        typeof window !== 'undefined' &&
-        'speechSynthesis' in window &&
-        'SpeechSynthesisUtterance' in window;
+    const isSupported = useSyncExternalStore(
+        () => () => {},
+        () =>
+            typeof window !== 'undefined' &&
+            'speechSynthesis' in window &&
+            'SpeechSynthesisUtterance' in window,
+        () => false,
+    );
 
     useEffect(() => {
         const token = tokenRef.current;

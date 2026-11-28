@@ -22,7 +22,7 @@ export function TrueFalseActivity({
         useActivitySubmission(activity, onSubmitted);
 
     const correctAnswer =
-        result?.is_correct === false && result.correct_answer !== undefined
+        result?.correct_answer !== undefined
             ? String(result.correct_answer)
             : null;
 

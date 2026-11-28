@@ -37,6 +37,7 @@ export type ActivitySubmission = {
     attempt_number: number;
     first_score: number | null;
     mastered: boolean;
+    correct_answer?: unknown;
 };
 
 export type StudentActivity = {

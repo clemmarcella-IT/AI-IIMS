@@ -343,6 +343,8 @@ class StudentLessonFlowService
                 'student_id' => $student->id,
                 'lesson_id' => $lesson->id,
                 'step_key' => $key,
+                'lesson_media_id' => null,
+                'position_seconds' => 0,
                 'completed_at' => $progress->updated_at ?? now(),
             ]);
         }

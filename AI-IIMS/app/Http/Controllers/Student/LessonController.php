@@ -374,8 +374,7 @@ class LessonController extends Controller
             ->oldest('attempt_number')
             ->get();
         $latestAttempt = $attempts->last();
-        $mastered = $answer && ($answer->is_correct === true || $answer->is_correct === null)
-            || $attempts->contains('is_correct', true);
+        $mastered = $answer !== null;
 
         return [
             'id' => $activity->id,
@@ -391,8 +390,38 @@ class LessonController extends Controller
                 'attempt_number' => max(1, $attempts->count()),
                 'mastered' => $mastered,
                 'first_score' => $answer->score !== null ? (float) $answer->score : null,
+                'correct_answer' => $this->serializeCorrectAnswer($activity),
             ] : null,
         ];
+    }
+
+    private function serializeCorrectAnswer(LessonActivity $activity): mixed
+    {
+        if ($activity->correct_answer !== null) {
+            return $activity->correct_answer;
+        }
+
+        if ($activity->type === 'mini_quiz' && $activity->question) {
+            $choices = [
+                'A' => $activity->question->option_a,
+                'B' => $activity->question->option_b,
+                'C' => $activity->question->option_c,
+                'D' => $activity->question->option_d,
+            ];
+
+            return $choices[$activity->question->correct_answer]
+                ?? $activity->question->correct_answer;
+        }
+
+        if ($activity->type === 'clickable_activity') {
+            return collect($activity->payload['cards'] ?? [])
+                ->filter(fn (array $card): bool => (bool) ($card['is_correct'] ?? false))
+                ->pluck('label')
+                ->values()
+                ->all();
+        }
+
+        return null;
     }
 
     /**

@@ -21,10 +21,9 @@ export function ClickableCardsActivity({
     const { result, isSubmitting, error, submit, isSubmitted, aiFeedback } =
         useActivitySubmission(activity, onSubmitted);
     const cards = activity.payload.cards ?? [];
-    const correctLabels =
-        result?.is_correct === false && Array.isArray(result.correct_answer)
-            ? (result.correct_answer as unknown[]).map(String)
-            : null;
+    const correctLabels = Array.isArray(result?.correct_answer)
+        ? (result.correct_answer as unknown[]).map(String)
+        : null;
 
     const toggleCard = (label: string) => {
         setSelectedLabels((current) =>

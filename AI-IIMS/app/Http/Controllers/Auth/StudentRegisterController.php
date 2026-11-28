@@ -22,6 +22,12 @@ class StudentRegisterController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->has('email')) {
+            $request->merge([
+                'email' => mb_strtolower(trim((string) $request->input('email'))),
+            ]);
+        }
+
         if ($request->has('student_code')) {
             $request->merge([
                 'student_code' => trim((string) $request->input('student_code')),

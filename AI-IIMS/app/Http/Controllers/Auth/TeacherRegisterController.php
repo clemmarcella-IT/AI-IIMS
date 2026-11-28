@@ -22,6 +22,11 @@ class TeacherRegisterController extends Controller
 
     public function store(Request $request)
     {
+        $request->merge([
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
+            'employee_no' => trim((string) $request->input('employee_no')),
+        ]);
+
         $validated = $request->validate([
             // User fields
             'name' => ['required', 'string', 'max:255'],
@@ -46,6 +51,13 @@ class TeacherRegisterController extends Controller
                 'string',
                 'max:255',
                 'unique:teachers,employee_no',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (\App\Models\Teacher::query()
+                        ->whereRaw('LOWER(employee_no) = LOWER(?)', [(string) $value])
+                        ->exists()) {
+                        $fail('This Employee Number is already registered.');
+                    }
+                },
             ],
 
             'first_name' => ['required', 'string', 'max:255'],
