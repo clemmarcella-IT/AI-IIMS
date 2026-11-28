@@ -13,6 +13,7 @@ use App\Models\StudentActivityAttempt;
 use App\Models\StudentLessonQuestionAttempt;
 use App\Models\StudentLessonStepProgress;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class StudentLessonFlowService
 {
@@ -123,7 +124,11 @@ class StudentLessonFlowService
 
         StudentLessonStepProgress::query()->updateOrCreate(
             ['student_id' => $student->id, 'lesson_id' => $lesson->id, 'step_key' => $stepKey],
-            ['lesson_media_id' => $step['type'] === 'media' ? $step['source_id'] : null, 'completed_at' => now()],
+            [
+                'lesson_media_id' => $step['type'] === 'media' ? $step['source_id'] : null,
+                'position_seconds' => $step['position_seconds'] ?? 0,
+                'completed_at' => now(),
+            ],
         );
 
         return $this->recalculate($lesson, $student);
@@ -163,7 +168,7 @@ class StudentLessonFlowService
         $complete = $flow['total_units'] > 0 && $flow['completed_units'] === $flow['total_units'];
         $earned = (float) $answers->sum('score');
 
-        $progress->fill([
+        $progressValues = [
             'status' => $complete ? 'completed' : ($started ? 'in_progress' : 'not_started'),
             'progress_percentage' => $flow['progress_percentage'],
             'earned_score' => round($earned, 2),
@@ -174,8 +179,18 @@ class StudentLessonFlowService
             'latest_scored_at' => $answers->max('updated_at'),
             'started_at' => $started ? ($progress->started_at ?? now()) : null,
             'completed_at' => $complete ? ($progress->completed_at ?? now()) : null,
+            'time_spent_seconds' => $progress->time_spent_seconds ?? 0,
             'last_activity_at' => $started ? now() : $progress->last_activity_at,
-        ])->save();
+            'last_video_position_seconds' => $progress->last_video_position_seconds ?? 0,
+        ];
+
+        foreach (['last_slide_index', 'slides_completed'] as $legacyColumn) {
+            if (Schema::hasColumn($progress->getTable(), $legacyColumn)) {
+                $progressValues[$legacyColumn] = $progress->{$legacyColumn} ?? 0;
+            }
+        }
+
+        $progress->fill($progressValues)->save();
 
         return $flow;
     }

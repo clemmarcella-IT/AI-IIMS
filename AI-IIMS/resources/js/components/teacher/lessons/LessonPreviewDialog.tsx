@@ -2,6 +2,7 @@ import { Dialog as PrimeDialog } from 'primereact/dialog';
 import { Tag } from 'primereact/tag';
 
 import { hasSlideDeck, SlideDeckViewer } from '@/components/lesson-slides';
+import { isPptxSource, PptxPreview } from '@/components/pptx-preview';
 import RichTextContent from '@/components/rich-text-content';
 import { difficultyClassNames, statusClassNames } from './constants';
 import type { Lesson } from './types';
@@ -71,8 +72,38 @@ export function LessonPreviewDialog({
                                         />
                                     ) : (
                                         <p className="text-sm text-muted-foreground">
-                                            No lesson content has been added yet.
+                                            No lesson content has been added
+                                            yet.
                                         </p>
+                                    )}
+                                    {section.media.length > 0 && (
+                                        <div className="mt-4 grid gap-3">
+                                            {section.media.map((media) => (
+                                                <div key={media.id}>
+                                                    {media.type === 'slides' &&
+                                                    isPptxSource(media.url) ? (
+                                                        <PptxPreview
+                                                            src={media.url}
+                                                            title={
+                                                                media.caption ??
+                                                                'Lesson presentation'
+                                                            }
+                                                        />
+                                                    ) : (
+                                                        <a
+                                                            href={media.url}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="text-sm text-primary underline-offset-4 hover:underline"
+                                                        >
+                                                            Open{' '}
+                                                            {media.caption ??
+                                                                'lesson resource'}
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
                                     )}
                                 </div>
                             ))}

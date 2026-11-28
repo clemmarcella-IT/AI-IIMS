@@ -9,6 +9,14 @@ export type LessonSection = {
     content_type: 'text' | 'slides';
     sort_order: number;
     is_collapsible: boolean;
+    media: LessonMedia[];
+};
+
+export type LessonMedia = {
+    id: number;
+    type: 'image' | 'video' | 'link' | 'slides';
+    url: string;
+    caption: string | null;
 };
 
 export type Panel =

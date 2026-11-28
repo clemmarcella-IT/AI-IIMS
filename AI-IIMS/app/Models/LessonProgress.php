@@ -25,6 +25,8 @@ class LessonProgress extends Model
         'time_spent_seconds',
         'last_activity_at',
         'last_video_position_seconds',
+        'last_slide_index',
+        'slides_completed',
     ];
 
     protected $casts = [
@@ -36,6 +38,8 @@ class LessonProgress extends Model
         'correct_activities_count' => 'integer',
         'time_spent_seconds' => 'integer',
         'last_video_position_seconds' => 'integer',
+        'last_slide_index' => 'integer',
+        'slides_completed' => 'integer',
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
         'latest_scored_at' => 'datetime',

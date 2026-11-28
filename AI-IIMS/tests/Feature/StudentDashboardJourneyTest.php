@@ -8,7 +8,7 @@ use App\Models\Survey;
 use App\Models\SurveyResponse;
 use App\Models\Teacher;
 use App\Models\Test;
-use App\Models\TestAttempt;
+use App\Models\TestQuestion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -54,20 +54,45 @@ it('chooses the next student action from the learning journey state', function (
             ->where('journey.pretest', 'current')
             ->where('journey.lessons', 'locked'));
 
+    $this->get(route('student.pretest'))
+        ->assertRedirect(route('student.dashboard'))
+        ->assertSessionHas('warning', 'The pretest is not available yet. Please contact your teacher.');
+
+    $genericPretest = Test::query()->create([
+        'title' => 'Pretest: Core Media Literacy',
+        'test_type' => 'pretest',
+        'subject' => 'Media and Information Literacy',
+        'topic' => 'Core Concepts',
+        'is_active' => true,
+    ]);
+    $genericPretest->update(['updated_at' => now()->subMinute()]);
+
     $pretest = Test::query()->create([
         'title' => 'Pretest',
         'test_type' => 'pretest',
+        'subject' => 'Media and Information Literacy',
+        'topic' => 'Public Opinion',
         'is_active' => true,
     ]);
-    TestAttempt::query()->create([
-        'student_id' => $student->id,
+    $pretestQuestion = TestQuestion::query()->create([
         'test_id' => $pretest->id,
-        'test_type' => 'pretest',
-        'score' => 5,
-        'total_items' => 10,
-        'percentage' => 50,
-        'submitted_at' => now(),
+        'question' => 'Which message is most reliable?',
+        'choices' => ['A' => 'A verified report', 'B' => 'An anonymous rumor'],
+        'correct_answer' => 'A',
+        'points' => 1,
     ]);
+    $this->get(route('student.pretest'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('student/tests/take')
+            ->where('test.id', $pretest->id)
+            ->where('test.questions.0.id', $pretestQuestion->id));
+    $this->post(route('student.tests.submit', $pretest), [
+        'answers' => [[
+            'question_id' => $pretestQuestion->id,
+            'selected_answer' => 'A',
+        ]],
+    ])->assertRedirect(route('student.dashboard'));
+
     $progress = LessonProgress::query()->create([
         'student_id' => $student->id,
         'lesson_id' => $lesson->id,
@@ -75,6 +100,42 @@ it('chooses the next student action from the learning journey state', function (
         'progress_percentage' => 40,
         'last_activity_at' => now(),
     ]);
+
+    $this->get(route('student.posttest'))
+        ->assertRedirect(route('student.lessons.index'))
+        ->assertSessionHas('warning', 'Please complete all published lessons before taking the posttest.');
+
+    $genericPosttest = Test::query()->create([
+        'title' => 'Posttest: Core Media Literacy',
+        'test_type' => 'posttest',
+        'subject' => 'Media and Information Literacy',
+        'topic' => 'Core Concepts',
+        'is_active' => true,
+    ]);
+    $genericPosttest->update(['updated_at' => now()->subMinute()]);
+
+    $posttest = Test::query()->create([
+        'title' => 'Posttest',
+        'test_type' => 'posttest',
+        'subject' => 'Media and Information Literacy',
+        'topic' => 'Public Opinion',
+        'is_active' => true,
+    ]);
+    $posttestQuestion = TestQuestion::query()->create([
+        'test_id' => $posttest->id,
+        'question' => 'What can media framing influence?',
+        'choices' => ['A' => 'How audiences understand an issue', 'B' => 'Nothing about interpretation'],
+        'correct_answer' => 'A',
+        'points' => 1,
+    ]);
+    $this->post(route('student.tests.submit', $posttest), [
+        'answers' => [[
+            'question_id' => $posttestQuestion->id,
+            'selected_answer' => 'A',
+        ]],
+    ])
+        ->assertRedirect(route('student.lessons.index'))
+        ->assertSessionHas('warning', 'Please complete all published lessons before taking the posttest.');
 
     $this->get(route('student.dashboard'))
         ->assertInertia(fn (Assert $page) => $page
@@ -90,20 +151,17 @@ it('chooses the next student action from the learning journey state', function (
             ->where('journey.lessons', 'complete')
             ->where('journey.posttest', 'current'));
 
-    $posttest = Test::query()->create([
-        'title' => 'Posttest',
-        'test_type' => 'posttest',
-        'is_active' => true,
-    ]);
-    TestAttempt::query()->create([
-        'student_id' => $student->id,
-        'test_id' => $posttest->id,
-        'test_type' => 'posttest',
-        'score' => 8,
-        'total_items' => 10,
-        'percentage' => 80,
-        'submitted_at' => now(),
-    ]);
+    $this->get(route('student.posttest'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('student/tests/take')
+            ->where('test.id', $posttest->id)
+            ->where('test.questions.0.id', $posttestQuestion->id));
+    $this->post(route('student.tests.submit', $posttest), [
+        'answers' => [[
+            'question_id' => $posttestQuestion->id,
+            'selected_answer' => 'A',
+        ]],
+    ])->assertRedirect(route('student.dashboard'));
 
     $this->get(route('student.dashboard'))
         ->assertInertia(fn (Assert $page) => $page

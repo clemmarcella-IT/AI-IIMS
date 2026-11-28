@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Models\Lesson;
+use App\Models\LessonProgress;
 use App\Models\Student;
 use App\Models\Test;
 use App\Models\TestQuestion;
@@ -42,6 +44,11 @@ class StudentTestController extends Controller
                 ->with('warning', 'Please complete the pretest before taking the posttest.');
         }
 
+        if (! $this->lessonsAreComplete($student)) {
+            return redirect()->route('student.lessons.index')
+                ->with('warning', 'Please complete all published lessons before taking the posttest.');
+        }
+
         if ($this->hasAttempt($student, 'posttest')) {
             return redirect()->route('student.dashboard');
         }
@@ -67,6 +74,11 @@ class StudentTestController extends Controller
         if ($test->test_type === 'posttest' && ! $this->hasAttempt($student, 'pretest')) {
             return redirect()->route('student.pretest')
                 ->with('warning', 'Please complete the pretest before taking the posttest.');
+        }
+
+        if ($test->test_type === 'posttest' && ! $this->lessonsAreComplete($student)) {
+            return redirect()->route('student.lessons.index')
+                ->with('warning', 'Please complete all published lessons before taking the posttest.');
         }
 
         if ($this->hasAttempt($student, $test->test_type)) {
@@ -149,7 +161,20 @@ class StudentTestController extends Controller
             ->with(['questions' => fn ($query) => $query->oldest('id')])
             ->where('test_type', $testType)
             ->where('is_active', true)
-            ->firstOrFail();
+            ->latest('updated_at')
+            ->latest('id')
+            ->first();
+    }
+
+    private function lessonsAreComplete(Student $student): bool
+    {
+        return ! Lesson::query()
+            ->where('is_published', true)
+            ->whereNotIn('id', LessonProgress::query()
+                ->select('lesson_id')
+                ->where('student_id', $student->id)
+                ->where('status', 'completed'))
+            ->exists();
     }
 
     private function hasAttempt(Student $student, string $testType): bool

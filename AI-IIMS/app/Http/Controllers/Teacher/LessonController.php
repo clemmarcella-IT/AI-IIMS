@@ -63,6 +63,15 @@ class LessonController extends Controller
                     'content_type' => $section->content_type ?? 'text',
                     'sort_order' => $section->sort_order,
                     'is_collapsible' => $section->is_collapsible,
+                    'media' => $section->media
+                        ->map(fn ($media): array => [
+                            'id' => $media->id,
+                            'type' => $media->type,
+                            'url' => $media->url,
+                            'caption' => $media->caption,
+                        ])
+                        ->values()
+                        ->all(),
                 ])
                 ->all(),
             'objectives' => $lesson->objectives,
@@ -324,7 +333,7 @@ class LessonController extends Controller
 
         if (! $data['is_published'] && $lesson) {
             return redirect()
-                ->route('teacher.lessons.edit', $lesson)
+                ->route('teacher.lessons.index')
                 ->with('success', 'Lesson draft saved.');
         }
 
@@ -400,10 +409,13 @@ class LessonController extends Controller
             WarmLessonAiFeedback::dispatch($lesson->id)->afterCommit();
         }
 
-        return back()->with(
-            'success',
-            $data['is_published'] ? 'Lesson updated.' : 'Lesson draft saved.',
-        );
+        if ($data['is_published']) {
+            return redirect()
+                ->route('teacher.lessons.index')
+                ->with('success', 'Lesson updated.');
+        }
+
+        return back()->with('success', 'Lesson draft saved.');
     }
 
     public function destroy(Request $request, Lesson $lesson): RedirectResponse
@@ -813,7 +825,7 @@ class LessonController extends Controller
         if ($file instanceof UploadedFile) {
             $path = $file->store('lesson-media', 'public');
 
-            return $path ? Storage::disk('public')->url($path) : null;
+            return $path ? '/storage/'.ltrim($path, '/') : null;
         }
 
         return filled($media['url'] ?? null) ? $media['url'] : null;
@@ -935,7 +947,7 @@ class LessonController extends Controller
                 'lessonActivities.question',
                 'questions',
                 'progress:id,lesson_id,status,progress_percentage,score_percentage',
-                'sections',
+                'sections.media',
             ])
             ->latest('updated_at')
             ->get([
@@ -1128,7 +1140,7 @@ class LessonController extends Controller
                 'nullable',
                 'file',
                 'max:10240',
-                'mimes:jpg,jpeg,png,webp,gif,mp4,webm,pdf,doc,docx,ppt,pptx',
+                'mimes:jpg,jpeg,png,webp,gif,mp4,webm,pdf,doc,docx,ppt,pptx,html,htm',
             ],
             'sections.*.media.*.caption' => ['nullable', 'string', 'max:255'],
             'sections.*.media.*.sort_order' => ['nullable', 'integer'],
@@ -1171,7 +1183,7 @@ class LessonController extends Controller
                 'nullable',
                 'file',
                 'max:10240',
-                'mimes:jpg,jpeg,png,webp,gif,mp4,webm,pdf,doc,docx,ppt,pptx',
+                'mimes:jpg,jpeg,png,webp,gif,mp4,webm,pdf,doc,docx,ppt,pptx,html,htm',
             ],
             'media.*.caption' => ['nullable', 'string', 'max:255'],
             'media.*.sort_order' => ['nullable', 'integer'],

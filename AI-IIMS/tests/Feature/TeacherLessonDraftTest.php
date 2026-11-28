@@ -73,7 +73,7 @@ it('saves an incomplete lesson as a draft', function () {
 
     $lesson = Lesson::query()->where('teacher_id', $teacher->id)->firstOrFail();
 
-    $response->assertRedirect(route('teacher.lessons.edit', $lesson));
+    $response->assertRedirect(route('teacher.lessons.index'));
 
     expect($lesson->title)->toBe('Untitled lesson draft')
         ->and($lesson->is_published)->toBeFalse()
@@ -82,6 +82,125 @@ it('saves an incomplete lesson as a draft', function () {
             'Untitled activity',
             'Untitled activity',
         ]);
+
+    $this->actingAs($user)
+        ->get(route('teacher.lessons.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('teacher/lessons/index')
+            ->where('lessons.0.id', $lesson->id)
+            ->where('lessons.0.is_published', false)
+        );
+});
+
+it('publishes a lesson and redirects to the lessons list', function () {
+    [$user, $teacher] = createTeacherLessonDraftUser();
+
+    $this->actingAs($user)
+        ->post(route('teacher.lessons.store'), [
+            'title' => 'The Power of Media',
+            'subject' => 'Media and Information Literacy',
+            'topic' => 'Public Opinion',
+            'difficulty_level' => 'intermediate',
+            'is_published' => true,
+            'sections' => [],
+            'media' => [],
+            'activities' => [],
+        ])
+        ->assertRedirect(route('teacher.lessons.index'));
+
+    $this->assertDatabaseHas('lessons', [
+        'teacher_id' => $teacher->id,
+        'title' => 'The Power of Media',
+        'is_published' => true,
+    ]);
+});
+
+it('publishes lesson edits to the lessons list and retains section links', function () {
+    [$user, $teacher] = createTeacherLessonDraftUser();
+    $lesson = Lesson::query()->create([
+        'teacher_id' => $teacher->id,
+        'title' => 'The Power of Media',
+        'subject' => 'Media and Information Literacy',
+        'topic' => 'Public Opinion',
+        'difficulty_level' => 'intermediate',
+        'is_published' => true,
+    ]);
+
+    $response = $this->actingAs($user)->put(route('teacher.lessons.update', $lesson), [
+        'title' => 'The Power of Media',
+        'subject' => 'Media and Information Literacy',
+        'topic' => 'Public Opinion',
+        'difficulty_level' => 'intermediate',
+        'is_published' => true,
+        'sections' => [
+            [
+                'title' => 'Topic 3 Presentation',
+                'content_type' => 'slides',
+                'content' => '',
+                'sort_order' => 1,
+                'is_collapsible' => true,
+                'media' => [
+                    [
+                        'type' => 'slides',
+                        'url' => 'https://example.com/media-literacy.pptx',
+                        'caption' => 'Presentation',
+                        'sort_order' => 1,
+                    ],
+                    [
+                        'type' => 'link',
+                        'url' => 'https://clemmarcella-it.github.io/Samplelesson/',
+                        'caption' => 'Interactive lesson',
+                        'sort_order' => 2,
+                    ],
+                ],
+                'activities' => [],
+            ],
+        ],
+        'media' => [],
+        'activities' => [],
+    ]);
+
+    $response->assertRedirect(route('teacher.lessons.index'));
+    $this->assertDatabaseHas('lesson_media', [
+        'lesson_id' => $lesson->id,
+        'type' => 'link',
+        'url' => 'https://clemmarcella-it.github.io/Samplelesson/',
+        'caption' => 'Interactive lesson',
+    ]);
+});
+
+it('includes section media in the teacher lesson preview data', function () {
+    [$user, $teacher] = createTeacherLessonDraftUser();
+    $lesson = Lesson::query()->create([
+        'teacher_id' => $teacher->id,
+        'title' => 'Uploaded Deck',
+        'subject' => 'Media and Information Literacy',
+        'topic' => 'Public Opinion',
+        'difficulty_level' => 'intermediate',
+        'is_published' => true,
+    ]);
+    $section = $lesson->sections()->create([
+        'title' => 'Presentation',
+        'content' => 'Review the slides.',
+        'content_type' => 'slides',
+        'sort_order' => 1,
+    ]);
+    $section->media()->create([
+        'lesson_id' => $lesson->id,
+        'type' => 'slides',
+        'url' => '/storage/lesson-media/public-opinion.pptx',
+        'caption' => 'Public opinion presentation',
+        'sort_order' => 1,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('teacher.lessons.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('lessons.0.sections.0.media.0.url', '/storage/lesson-media/public-opinion.pptx')
+            ->where('lessons.0.sections.0.media.0.caption', 'Public opinion presentation')
+        );
 });
 
 it('still requires a title before publishing', function () {
@@ -314,6 +433,59 @@ it('accepts uploaded slide decks up to ten megabytes', function () {
 
     $storedUrl = Lesson::query()->latest('id')->firstOrFail()->media()->firstOrFail()->url;
     $storedPath = ltrim(str_replace('/storage/', '', parse_url($storedUrl, PHP_URL_PATH) ?: ''), '/');
+
+    expect($storedUrl)->toStartWith('/storage/')
+        ->and(parse_url($storedUrl, PHP_URL_HOST))->toBeNull();
+
+    Storage::disk('public')->assertExists($storedPath);
+});
+
+it('accepts and stores sandboxed HTML lesson resources', function () {
+    Storage::fake('public');
+    [$user] = createTeacherLessonDraftUser();
+
+    $this->actingAs($user)->post(route('teacher.lessons.store'), [
+        'title' => 'Interactive HTML Resource',
+        'subject' => 'MIL',
+        'topic' => 'Media literacy',
+        'difficulty_level' => 'beginner',
+        'is_published' => false,
+        'sections' => [
+            [
+                'title' => 'Interactive resource',
+                'content' => 'Open the interactive resource.',
+                'sort_order' => 1,
+                'is_collapsible' => true,
+                'media' => [
+                    [
+                        'type' => 'link',
+                        'file' => UploadedFile::fake()->createWithContent(
+                            'interactive.html',
+                            '<!doctype html><html><body><h1>Preview</h1></body></html>',
+                        ),
+                        'caption' => 'Interactive HTML resource',
+                        'sort_order' => 1,
+                    ],
+                ],
+                'activities' => [],
+            ],
+        ],
+        'media' => [],
+        'activities' => [],
+    ])->assertSessionHasNoErrors();
+
+    $media = Lesson::query()
+        ->latest('id')
+        ->firstOrFail()
+        ->media()
+        ->firstOrFail();
+    $storedPath = ltrim(
+        str_replace('/storage/', '', parse_url($media->url, PHP_URL_PATH) ?: ''),
+        '/',
+    );
+
+    expect($media->type)->toBe('link')
+        ->and($media->url)->toEndWith('.html');
 
     Storage::disk('public')->assertExists($storedPath);
 });

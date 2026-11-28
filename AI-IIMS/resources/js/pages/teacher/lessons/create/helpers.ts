@@ -341,20 +341,37 @@ export function getVideoEmbedUrl(url: string): string | null {
 
     try {
         const videoUrl = new URL(url);
+        const youtubeHosts = new Set([
+            'youtube.com',
+            'www.youtube.com',
+            'm.youtube.com',
+            'youtube-nocookie.com',
+            'www.youtube-nocookie.com',
+            'youtu.be',
+            'www.youtu.be',
+        ]);
 
-        if (videoUrl.hostname.includes('youtube.com')) {
-            const videoId = videoUrl.searchParams.get('v');
-
-            return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+        if (
+            !['http:', 'https:'].includes(videoUrl.protocol) ||
+            !youtubeHosts.has(videoUrl.hostname.toLowerCase())
+        ) {
+            return null;
         }
 
-        if (videoUrl.hostname.includes('youtu.be')) {
-            const videoId = videoUrl.pathname.replace('/', '');
+        const pathParts = videoUrl.pathname.split('/').filter(Boolean);
+        const videoId = videoUrl.hostname.endsWith('youtu.be')
+            ? pathParts[0]
+            : pathParts[0] === 'watch'
+              ? videoUrl.searchParams.get('v')
+              : ['embed', 'shorts', 'live'].includes(pathParts[0] ?? '')
+                ? pathParts[1]
+                : null;
 
-            return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+        if (!videoId || !/^[\w-]{11}$/.test(videoId)) {
+            return null;
         }
 
-        return null;
+        return `https://www.youtube.com/embed/${videoId}`;
     } catch {
         return null;
     }

@@ -29,6 +29,24 @@ const stripHtml = (value: string) =>
         .replace(/\s+/g, ' ')
         .trim();
 
+const htmlToText = (value: string) =>
+    value
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<[^>]*>/g, '')
+        .replace(/&(amp|lt|gt|quot|#0?39|nbsp);/gi, (entity, name: string) => {
+            const entities: Record<string, string> = {
+                amp: '&',
+                lt: '<',
+                gt: '>',
+                quot: '"',
+                '#39': "'",
+                '#039': "'",
+                nbsp: ' ',
+            };
+
+            return entities[name.toLowerCase()] ?? entity;
+        });
+
 export const serializeSlideDeck = (slides: LessonSlide[]) => {
     const content = slides
         .map(
@@ -48,21 +66,26 @@ export const parseSlideDeck = (html: string): LessonSlide[] => {
         return [];
     }
 
-    if (typeof DOMParser === 'undefined') {
-        return [];
-    }
+    const slideSections =
+        html.match(
+            /<section\b[^>]*data-lesson-slide[^>]*>[\s\S]*?<\/section>/gi,
+        ) ?? [];
 
-    const documentValue = new DOMParser().parseFromString(html, 'text/html');
+    return slideSections.map((section) => {
+        const title =
+            /<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i.exec(section)?.[1] ?? '';
+        const body = Array.from(
+            section.matchAll(/<(p|li)\b[^>]*>([\s\S]*?)<\/\1>/gi),
+        )
+            .map(([, , content]) => htmlToText(content).trim())
+            .filter((text) => text !== '')
+            .join('\n');
 
-    return Array.from(
-        documentValue.querySelectorAll('[data-lesson-slide]'),
-    ).map((slide) => ({
-        title: slide.querySelector('h1,h2,h3,h4')?.textContent?.trim() ?? '',
-        body: Array.from(slide.querySelectorAll('p,li'))
-            .map((node) => node.textContent?.trim() ?? '')
-            .filter(Boolean)
-            .join('\n'),
-    }));
+        return {
+            title: htmlToText(title).trim(),
+            body,
+        };
+    });
 };
 
 export const hasSlideDeck = (html: string) =>
@@ -151,9 +174,16 @@ export function SlideDeckEditor({
                         <Label htmlFor={`${id}-slide-${index}-body`}>
                             Body
                         </Label>
+                        <p
+                            id={`${id}-slide-${index}-body-help`}
+                            className="text-xs text-muted-foreground"
+                        >
+                            Press Shift+Enter to start a new line.
+                        </p>
                         <Textarea
                             id={`${id}-slide-${index}-body`}
                             value={slide.body}
+                            aria-describedby={`${id}-slide-${index}-body-help`}
                             onChange={(event) =>
                                 updateSlides(
                                     slides.map((item, slideIndex) =>

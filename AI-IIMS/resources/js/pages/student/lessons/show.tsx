@@ -18,7 +18,13 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import {
+    getLessonFileExtension,
+    isLessonFilePreviewable,
+    LessonFilePreview,
+} from '@/components/lesson-file-preview';
 import { hasSlideDeck, SlideDeckViewer } from '@/components/lesson-slides';
+import { isPptxSource, PptxPreview } from '@/components/pptx-preview';
 import RichTextContent from '@/components/rich-text-content';
 import { ActivityRenderer } from '@/components/student/activities/ActivityRenderer';
 import type {
@@ -551,6 +557,46 @@ function MediaStage({
                 alt={media.caption ?? 'Lesson resource'}
                 className="mx-auto max-h-[65vh] rounded-xl border object-contain"
             />
+        );
+    }
+
+    if (media.type === 'slides' && isPptxSource(media.url)) {
+        return (
+            <PptxPreview
+                src={media.url}
+                title={media.caption ?? 'Lesson presentation'}
+                className="mx-auto max-w-5xl"
+            />
+        );
+    }
+
+    if (isLessonFilePreviewable(media.url)) {
+        const extension = getLessonFileExtension(media.url);
+
+        return (
+            <div className="mx-auto grid max-w-5xl gap-3">
+                <LessonFilePreview
+                    src={media.url}
+                    title={media.caption ?? 'Lesson resource'}
+                />
+                <a
+                    href={media.url}
+                    download={
+                        extension === 'html' || extension === 'htm'
+                            ? true
+                            : undefined
+                    }
+                    target={
+                        extension === 'html' || extension === 'htm'
+                            ? undefined
+                            : '_blank'
+                    }
+                    rel="noreferrer"
+                    className="student-learning-tile student-focus-ring mx-auto flex min-h-12 max-w-2xl items-center justify-center px-5 py-3 text-center text-sm font-medium"
+                >
+                    Open or download original file
+                </a>
+            </div>
         );
     }
 

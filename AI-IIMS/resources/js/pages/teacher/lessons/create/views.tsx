@@ -9,9 +9,15 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import {
+    getLessonFileExtension,
+    isLessonFilePreviewable,
+    LessonFilePreview,
+} from '@/components/lesson-file-preview';
+import { hasSlideDeck, SlideDeckViewer } from '@/components/lesson-slides';
+import { isPptxSource, PptxPreview } from '@/components/pptx-preview';
 import RichTextContent from '@/components/rich-text-content';
 import { ActivityRenderer } from '@/components/student/activities/ActivityRenderer';
-import { hasSlideDeck, SlideDeckViewer } from '@/components/lesson-slides';
 
 import {
     activityLabels,
@@ -76,6 +82,9 @@ export function MediaPreview({ mediaItem }: { mediaItem: LessonMedia }) {
     const mediaUrl = mediaItem.preview_url ?? mediaItem.url;
     const videoEmbedUrl =
         mediaItem.type === 'video' ? getVideoEmbedUrl(mediaUrl) : null;
+    const presentationName =
+        mediaItem.upload_name ?? mediaItem.file?.name ?? mediaUrl;
+    const fileExtension = getLessonFileExtension(presentationName);
 
     return (
         <div className="overflow-hidden rounded-lg border">
@@ -98,6 +107,20 @@ export function MediaPreview({ mediaItem }: { mediaItem: LessonMedia }) {
                     src={mediaUrl}
                     controls
                     className="aspect-video w-full bg-muted"
+                />
+            ) : mediaItem.type === 'slides' &&
+              mediaUrl &&
+              isPptxSource(presentationName) ? (
+                <PptxPreview
+                    src={mediaUrl}
+                    title={mediaItem.caption || presentationName}
+                    className="rounded-none border-0"
+                />
+            ) : mediaUrl && isLessonFilePreviewable(presentationName) ? (
+                <LessonFilePreview
+                    src={mediaUrl}
+                    title={mediaItem.caption || presentationName}
+                    fileName={presentationName}
                 />
             ) : mediaItem.type === 'slides' && mediaUrl ? (
                 <a
@@ -129,6 +152,12 @@ export function MediaPreview({ mediaItem }: { mediaItem: LessonMedia }) {
                             href={mediaItem.url}
                             target="_blank"
                             rel="noreferrer"
+                            download={
+                                fileExtension === 'html' ||
+                                fileExtension === 'htm'
+                                    ? true
+                                    : undefined
+                            }
                             className="truncate text-sm text-primary underline-offset-4 hover:underline"
                         >
                             {mediaItem.url}

@@ -245,7 +245,7 @@ export function SectionMediaEditor({
                                                         mediaItem.type ===
                                                         'slides'
                                                             ? '.pdf,.ppt,.pptx'
-                                                            : 'image/*,video/*,.doc,.docx'
+                                                            : 'image/*,video/*,.doc,.docx,.html,.htm'
                                                     }
                                                     onChange={(event) =>
                                                         handleFileChange(

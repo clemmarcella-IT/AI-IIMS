@@ -79,6 +79,13 @@ it('returns a safe teacher-ordered guided flow', function () {
         'caption' => 'Force diagram',
         'sort_order' => 1,
     ]);
+    $link = $section->media()->create([
+        'lesson_id' => $lesson->id,
+        'type' => 'link',
+        'url' => 'https://clemmarcella-it.github.io/Samplelesson/',
+        'caption' => 'Interactive lesson',
+        'sort_order' => 2,
+    ]);
     $activity = $section->lessonActivities()->create([
         'lesson_id' => $lesson->id,
         'type' => 'true_false',
@@ -102,8 +109,10 @@ it('returns a safe teacher-ordered guided flow', function () {
             ->where('lesson.flow.steps.0.key', "section:{$section->id}:reading")
             ->where('lesson.flow.steps.0.section_id', $section->id)
             ->where('lesson.flow.steps.1.key', "media:{$media->id}")
-            ->where('lesson.flow.steps.2.key', "activity:{$activity->id}")
-            ->where('lesson.flow.steps.3.key', "quiz:{$question->id}")
+            ->where('lesson.flow.steps.2.key', "media:{$link->id}")
+            ->where('lesson.sections.0.media.1.url', $link->url)
+            ->where('lesson.flow.steps.3.key', "activity:{$activity->id}")
+            ->where('lesson.flow.steps.4.key', "quiz:{$question->id}")
             ->where('lesson.flow.steps.0.status', 'current')
             ->where('lesson.flow.steps.1.status', 'locked')
             ->missing('lesson.activities.0.correct_answer')
@@ -136,6 +145,13 @@ it('requires reading and eventual activity mastery while preserving the first sc
         'step_key' => "section:{$section->id}:reading",
     ])->assertOk()->assertJsonPath('flow.steps.1.status', 'current');
 
+    $this->assertDatabaseHas('student_lesson_step_progress', [
+        'student_id' => $student->id,
+        'lesson_id' => $lesson->id,
+        'step_key' => "section:{$section->id}:reading",
+        'position_seconds' => 0,
+    ]);
+
     $this->postJson(route('student.activities.submit', $activity), ['answer' => false])
         ->assertOk()
         ->assertJsonPath('mastered', false)
@@ -153,6 +169,8 @@ it('requires reading and eventual activity mastery while preserving the first sc
     $progress = LessonProgress::query()->where('student_id', $student->id)->where('lesson_id', $lesson->id)->firstOrFail();
     expect($progress->status)->toBe('completed')
         ->and($progress->progress_percentage)->toBe(100)
+        ->and($progress->time_spent_seconds)->toBe(0)
+        ->and($progress->last_video_position_seconds)->toBe(0)
         ->and((float) $progress->score_percentage)->toBe(0.0);
 });
 
