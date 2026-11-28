@@ -14,6 +14,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
     Table,
     TableBody,
     TableCell,
@@ -53,7 +60,7 @@ type GradeForm = {
 
 const blankForm = (grade?: Grade): GradeForm => ({
     subject: grade?.subject ?? 'General',
-    school_year: grade?.school_year ?? '',
+    school_year: grade?.school_year ?? '2026-2027',
     quarter_1: grade?.quarter_1?.toString() ?? '',
     quarter_2: grade?.quarter_2?.toString() ?? '',
     quarter_3: grade?.quarter_3?.toString() ?? '',
@@ -62,6 +69,12 @@ const blankForm = (grade?: Grade): GradeForm => ({
 
 const fmt = (value: number | null) =>
     value === null ? 'Pending' : value.toFixed(2);
+
+const schoolYears = Array.from({ length: 75 }, (_, index) => {
+    const firstYear = 2026 + index;
+
+    return `${firstYear}-${firstYear + 1}`;
+});
 
 export default function TeacherQuarterlyGradesIndex({
     students,
@@ -190,17 +203,34 @@ export default function TeacherQuarterlyGradesIndex({
                                         <Label htmlFor="school_year">
                                             School year
                                         </Label>
-                                        <Input
-                                            id="school_year"
+                                        <Select
                                             value={form.data.school_year}
-                                            onChange={(event) =>
+                                            onValueChange={(value) =>
                                                 form.setData(
                                                     'school_year',
-                                                    event.target.value,
+                                                    value,
                                                 )
                                             }
-                                            placeholder="2026-2027"
-                                        />
+                                        >
+                                            <SelectTrigger
+                                                id="school_year"
+                                                className="w-full"
+                                            >
+                                                <SelectValue placeholder="Select school year" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {schoolYears.map(
+                                                    (schoolYear) => (
+                                                        <SelectItem
+                                                            key={schoolYear}
+                                                            value={schoolYear}
+                                                        >
+                                                            {schoolYear}
+                                                        </SelectItem>
+                                                    ),
+                                                )}
+                                            </SelectContent>
+                                        </Select>
                                     </div>
                                     {[
                                         ['quarter_1', 'Quarter 1'],
@@ -210,12 +240,12 @@ export default function TeacherQuarterlyGradesIndex({
                                     ].map(([key, label]) => (
                                         <div key={key} className="grid gap-2">
                                             <Label htmlFor={key}>
-                                                {label}
+                                                {label} (%)
                                             </Label>
                                             <Input
                                                 id={key}
                                                 type="number"
-                                                min="0"
+                                                min="1"
                                                 max="100"
                                                 step="0.01"
                                                 value={
@@ -223,12 +253,32 @@ export default function TeacherQuarterlyGradesIndex({
                                                         key as keyof GradeForm
                                                     ]
                                                 }
-                                                onChange={(event) =>
+                                                onChange={(event) => {
+                                                    const parsed =
+                                                        event.target.value;
+
+                                                    if (parsed === '') {
+                                                        form.setData(
+                                                            key as keyof GradeForm,
+                                                            '',
+                                                        );
+
+                                                        return;
+                                                    }
+
+                                                    const value = Math.min(
+                                                        100,
+                                                        Math.max(
+                                                            1,
+                                                            Number(parsed),
+                                                        ),
+                                                    );
+
                                                     form.setData(
                                                         key as keyof GradeForm,
-                                                        event.target.value,
-                                                    )
-                                                }
+                                                        String(value),
+                                                    );
+                                                }}
                                             />
                                         </div>
                                     ))}

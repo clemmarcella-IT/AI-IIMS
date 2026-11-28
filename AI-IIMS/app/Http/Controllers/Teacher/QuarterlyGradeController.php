@@ -45,13 +45,17 @@ class QuarterlyGradeController extends Controller
 
     public function update(Request $request, Student $student): RedirectResponse
     {
+        $schoolYears = collect(range(2026, 2100))
+            ->map(fn (int $year): string => "{$year}-".($year + 1))
+            ->all();
+
         $data = $request->validate([
             'subject' => ['required', 'string', 'max:255'],
-            'school_year' => ['nullable', 'string', 'max:50'],
-            'quarter_1' => ['nullable', 'numeric', 'between:0,100'],
-            'quarter_2' => ['nullable', 'numeric', 'between:0,100'],
-            'quarter_3' => ['nullable', 'numeric', 'between:0,100'],
-            'quarter_4' => ['nullable', 'numeric', 'between:0,100'],
+            'school_year' => ['required', 'string', \Illuminate\Validation\Rule::in($schoolYears)],
+            'quarter_1' => ['nullable', 'numeric', 'between:1,100'],
+            'quarter_2' => ['nullable', 'numeric', 'between:1,100'],
+            'quarter_3' => ['nullable', 'numeric', 'between:1,100'],
+            'quarter_4' => ['nullable', 'numeric', 'between:1,100'],
         ]);
 
         $student->quarterlyGrades()->updateOrCreate([

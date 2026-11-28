@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     ArrowRight,
@@ -23,8 +23,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { dashboard, login } from '@/routes';
-import type { Auth } from '@/types';
+import { login } from '@/routes';
 
 type Feature = {
     title: string;
@@ -36,10 +35,6 @@ type Step = {
     title: string;
     description: string;
     icon: LucideIcon;
-};
-
-type WelcomeAuth = {
-    user?: Auth['user'] | null;
 };
 
 const registerPath = '/register/select-role';
@@ -109,9 +104,6 @@ export default function Welcome({
 }: {
     canRegister?: boolean;
 }) {
-    const { auth } = usePage().props as unknown as { auth?: WelcomeAuth };
-    const currentUser = auth?.user;
-
     return (
         <>
             <Head title="AI Learning Materials" />
@@ -130,26 +122,13 @@ export default function Welcome({
                         </Link>
 
                         <div className="flex items-center gap-2">
-                            {currentUser ? (
+                            <Button asChild size="sm" variant="ghost">
+                                <Link href={login()}>Log In</Link>
+                            </Button>
+                            {canRegister && (
                                 <Button asChild size="sm">
-                                    <Link href={dashboard()}>
-                                        Dashboard
-                                        <ArrowRight className="size-4" />
-                                    </Link>
+                                    <Link href={registerPath}>Register</Link>
                                 </Button>
-                            ) : (
-                                <>
-                                    <Button asChild size="sm" variant="ghost">
-                                        <Link href={login()}>Log In</Link>
-                                    </Button>
-                                    {canRegister && (
-                                        <Button asChild size="sm">
-                                            <Link href={registerPath}>
-                                                Register
-                                            </Link>
-                                        </Button>
-                                    )}
-                                </>
                             )}
                         </div>
                     </nav>
